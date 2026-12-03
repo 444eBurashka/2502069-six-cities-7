@@ -1,5 +1,5 @@
 import {Link} from 'react-router-dom';
-import {AppRoute} from '../../const';
+import {Amsterdam, AppRoute} from '../../const';
 function LoginPage(): JSX.Element {
   return (
     <div className="page page--gray page--login">
@@ -34,7 +34,7 @@ function LoginPage(): JSX.Element {
           <section className="locations locations--login locations--current">
             <div className="locations__item">
               <Link className="locations__item-link" to={AppRoute.Main}>
-                <span>Paris</span>
+                <span>{Amsterdam.name}</span>
               </Link>
             </div>
           </section>

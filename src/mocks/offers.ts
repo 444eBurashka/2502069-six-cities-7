@@ -1,9 +1,11 @@
+import {Amsterdam} from '../const';
 import type {Offer} from '../types/offer';
 
 export const offers: Offer[] = [
   {
     id: '1',
-    city: 'Paris',
+    city: Amsterdam.name,
+    location: {latitude: 52.3909553943508, longitude: 4.85309666406198},
     title: 'Sunny apartment by the canal',
     type: 'Apartment',
     previewImage: '/img/apartment-01.jpg',
@@ -20,7 +22,8 @@ export const offers: Offer[] = [
   },
   {
     id: '2',
-    city: 'Paris',
+    city: Amsterdam.name,
+    location: {latitude: 52.3609553943508, longitude: 4.85309666406198},
     title: 'Quiet room near the market',
     type: 'Room',
     previewImage: '/img/room.jpg',
@@ -37,7 +40,8 @@ export const offers: Offer[] = [
   },
   {
     id: '3',
-    city: 'Paris',
+    city: Amsterdam.name,
+    location: {latitude: 52.3909553943508, longitude: 4.929309666406198},
     title: 'Studio with a view of the rooftops',
     type: 'Apartment',
     previewImage: '/img/studio-01.jpg',
@@ -54,7 +58,8 @@ export const offers: Offer[] = [
   },
   {
     id: '4',
-    city: 'Paris',
+    city: Amsterdam.name,
+    location: {latitude: 52.3809553943508, longitude: 4.939309666406198},
     title: 'Spacious house with a garden',
     type: 'House',
     previewImage: '/img/apartment-03.jpg',

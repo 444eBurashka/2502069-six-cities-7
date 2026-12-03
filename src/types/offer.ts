@@ -1,6 +1,10 @@
 export type Offer = {
   id: string;
   city: string;
+  location: {
+    latitude: number;
+    longitude: number;
+  };
   title: string;
   type: 'Apartment' | 'Room' | 'House' | 'Hotel';
   previewImage: string;

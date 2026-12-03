@@ -1,5 +1,6 @@
 import {Link} from 'react-router-dom';
-import {AppRoute} from '../../const';
+import {Amsterdam, AppRoute} from '../../const';
+import Map from '../../components/map/map';
 import OfferList from '../../components/offer-list/offer-list';
 import type {Offer} from '../../types/offer';
 
@@ -45,7 +46,7 @@ function MainPage({offers}: MainPageProps): JSX.Element {
           <section className="locations container">
             <ul className="locations__list tabs__list">
               <li className="locations__item">
-                <a className="locations__item-link tabs__item tabs__item--active">
+                <a className="locations__item-link tabs__item" href="#">
                   <span>Paris</span>
                 </a>
               </li>
@@ -60,8 +61,8 @@ function MainPage({offers}: MainPageProps): JSX.Element {
                 </a>
               </li>
               <li className="locations__item">
-                <a className="locations__item-link tabs__item" href="#">
-                  <span>Amsterdam</span>
+                <a className="locations__item-link tabs__item tabs__item--active" aria-current="true">
+                  <span>{Amsterdam.name}</span>
                 </a>
               </li>
               <li className="locations__item">
@@ -81,7 +82,7 @@ function MainPage({offers}: MainPageProps): JSX.Element {
           <div className="cities__places-container container">
             <section className="cities__places places">
               <h2 className="visually-hidden">Places</h2>
-              <b className="places__found">{offers.length} places to stay in Paris</b>
+              <b className="places__found">{offers.length} places to stay in {Amsterdam.name}</b>
               <form className="places__sorting" action="#" method="get">
                 <span className="places__sorting-caption">Sort by</span>
                 <span className="places__sorting-type" tabIndex={0}>
@@ -100,7 +101,7 @@ function MainPage({offers}: MainPageProps): JSX.Element {
               <OfferList offers={offers} />
             </section>
             <div className="cities__right-section">
-              <section className="cities__map map"></section>
+              <Map center={Amsterdam.location} zoom={Amsterdam.zoom} offers={offers} />
             </div>
           </div>
         </div>
