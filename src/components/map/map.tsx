@@ -6,7 +6,9 @@ import 'leaflet/dist/leaflet.css';
 type MapProps = {
   center: Offer['location'];
   zoom: number;
-  offers: readonly Pick<Offer, 'location' | 'title'>[];
+  offers: readonly Pick<Offer, 'id' | 'location' | 'title'>[];
+  variant?: 'cities' | 'offer';
+  activeOfferId?: Offer['id'];
 };
 
 const offerIcon = icon({
@@ -15,7 +17,13 @@ const offerIcon = icon({
   iconAnchor: [13, 39],
 });
 
-function Map({center, zoom, offers}: MapProps): JSX.Element {
+const activeOfferIcon = icon({
+  iconUrl: '/img/pin-active.svg',
+  iconSize: [27, 39],
+  iconAnchor: [13, 39],
+});
+
+function Map({center, zoom, offers, variant = 'cities', activeOfferId}: MapProps): JSX.Element {
   const containerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -33,9 +41,9 @@ function Map({center, zoom, offers}: MapProps): JSX.Element {
       maxZoom: 19,
     }).addTo(leafletMap);
 
-    for (const {location, title} of offers) {
+    for (const {id, location, title} of offers) {
       marker([location.latitude, location.longitude], {
-        icon: offerIcon,
+        icon: id === activeOfferId ? activeOfferIcon : offerIcon,
         alt: title,
         title,
         interactive: false,
@@ -46,9 +54,9 @@ function Map({center, zoom, offers}: MapProps): JSX.Element {
     return () => {
       leafletMap.remove();
     };
-  }, [center, offers, zoom]);
+  }, [activeOfferId, center, offers, zoom]);
 
-  return <section className="cities__map map" aria-label="Map of rental offers" ref={containerRef} />;
+  return <section className={`${variant}__map map`} aria-label="Map of rental offers" ref={containerRef} />;
 }
 
 export default Map;

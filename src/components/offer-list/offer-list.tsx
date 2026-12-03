@@ -4,15 +4,19 @@ import PlaceCard from '../place-card/place-card';
 
 type OfferListProps = {
   offers: readonly Offer[];
+  variant?: 'cities' | 'near-places';
 };
 
-function OfferList({offers}: OfferListProps): JSX.Element {
+function OfferList({offers, variant = 'cities'}: OfferListProps): JSX.Element {
   const [activeOfferId, setActiveOfferId] = useState<Offer['id'] | null>(null);
 
+  const isCitiesList = variant === 'cities';
+  const className = isCitiesList ? 'cities__places-list places__list tabs__content' : 'near-places__list places__list';
+
   return (
-    <div className="cities__places-list places__list tabs__content" data-active-offer-id={activeOfferId ?? undefined}>
+    <div className={className} data-active-offer-id={activeOfferId ?? undefined}>
       {offers.map((offer) => (
-        <PlaceCard key={offer.id} offer={offer} onHover={setActiveOfferId} />
+        <PlaceCard key={offer.id} offer={offer} variant={variant} onHover={isCitiesList ? setActiveOfferId : undefined} />
       ))}
     </div>
   );
