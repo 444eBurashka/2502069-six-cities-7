@@ -1,3 +1,4 @@
+import {useSelector} from 'react-redux';
 import {BrowserRouter, Route, Routes} from 'react-router-dom';
 import {AppRoute, AuthorizationStatus} from '../../const';
 import MainPage from '../../pages/main-page/main-page';
@@ -5,20 +6,17 @@ import LoginPage from '../../pages/login-page/login-page';
 import FavoritesPage from '../../pages/favorites-page/favorites-page';
 import OfferPage from '../../pages/offer-page/offer-page';
 import NotFoundPage from '../../pages/not-found-page/not-found-page';
-import type {Offer} from '../../types/offer';
+import {selectOffers} from '../../store/selectors';
 import PrivateRoute from '../private-route/private-route';
 
-type AppProps = {
-  offers: readonly Offer[];
-};
-
-function App({offers}: AppProps): JSX.Element {
+function App(): JSX.Element {
+  const offers = useSelector(selectOffers);
   return (
     <BrowserRouter>
       <Routes>
         <Route
           path={AppRoute.Main}
-          element={<MainPage offers={offers} />}
+          element={<MainPage />}
         />
         <Route
           path={AppRoute.Login}
