@@ -1,0 +1,16 @@
+.places__sorting button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+}
+
+.places__sorting .places__option {
+  width: 100%;
+  text-align: left;
+}
+
+.places__sorting .places__option:hover,
+.places__sorting .places__option--active {
+  background-color: #f2f2f2;
+}

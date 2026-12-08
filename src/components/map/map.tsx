@@ -1,5 +1,6 @@
 import {useEffect, useRef} from 'react';
 import {icon, map, marker, tileLayer} from 'leaflet';
+import type {Marker} from 'leaflet';
 import type {Offer} from '../../types/offer';
 import 'leaflet/dist/leaflet.css';
 
@@ -26,6 +27,8 @@ const activeOfferIcon = icon({
 function Map({center, zoom, offers, variant = 'cities', activeOfferId}: MapProps): JSX.Element {
   const containerRef = useRef<HTMLElement>(null);
 
+  const markersRef = useRef(new globalThis.Map<Offer['id'], Marker>());
+
   useEffect(() => {
     if (!containerRef.current) {
       return;
@@ -41,19 +44,31 @@ function Map({center, zoom, offers, variant = 'cities', activeOfferId}: MapProps
       maxZoom: 19,
     }).addTo(leafletMap);
 
+    const markers = markersRef.current;
+
     for (const {id, location, title} of offers) {
-      marker([location.latitude, location.longitude], {
-        icon: id === activeOfferId ? activeOfferIcon : offerIcon,
+      const offerMarker = marker([location.latitude, location.longitude], {
+        icon: offerIcon,
         alt: title,
         title,
         interactive: false,
         keyboard: false,
       }).addTo(leafletMap);
+      markers.set(id, offerMarker);
     }
 
     return () => {
       leafletMap.remove();
+      markers.clear();
     };
+  }, [center, offers, zoom]);
+
+  useEffect(() => {
+    markersRef.current.forEach((offerMarker, id) => {
+      const isActive = id === activeOfferId;
+      offerMarker.setIcon(isActive ? activeOfferIcon : offerIcon);
+      offerMarker.setZIndexOffset(isActive ? 1000 : 0);
+    });
   }, [activeOfferId, center, offers, zoom]);
 
   return <section className={`${variant}__map map`} aria-label="Map of rental offers" ref={containerRef} />;
