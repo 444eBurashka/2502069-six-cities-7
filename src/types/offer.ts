@@ -8,11 +8,14 @@ export type Offer = {
   title: string;
   type: 'Apartment' | 'Room' | 'House' | 'Hotel';
   previewImage: string;
-  images: string[];
   isPremium: boolean;
   isFavorite: boolean;
   price: number;
   rating: number;
+};
+
+export type OfferDetails = Omit<Offer, 'previewImage'> & {
+  images: string[];
   bedrooms: number;
   maxAdults: number;
   goods: string[];

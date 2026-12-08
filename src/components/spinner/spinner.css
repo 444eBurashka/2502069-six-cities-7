@@ -1,0 +1,23 @@
+.loading-spinner {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+}
+
+.loading-spinner__icon {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #dce5ed;
+  border-top-color: #4481c3;
+  border-radius: 50%;
+  animation: loading-spinner-rotate 0.8s linear infinite;
+}
+
+@keyframes loading-spinner-rotate {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner__icon { animation: none; }
+}
