@@ -1,27 +1,18 @@
+import {useEffect, useState} from 'react';
+import {isAxiosError} from 'axios';
 import {Link, useParams} from 'react-router-dom';
 import {Amsterdam, AppRoute} from '../../const';
 import Map from '../../components/map/map';
 import OfferList from '../../components/offer-list/offer-list';
 import ReviewForm from '../../components/review-form/review-form';
 import ReviewList from '../../components/review-list/review-list';
-import {reviewsByOffer} from '../../mocks/reviews';
-import type {Offer} from '../../types/offer';
+import Spinner from '../../components/spinner/spinner';
+import {fetchOfferDetails} from '../../services/offer-details';
 import NotFoundPage from '../not-found-page/not-found-page';
 
-type OfferPageProps = {
-  offers: readonly Offer[];
-};
+type OfferDetailsData = Awaited<ReturnType<typeof fetchOfferDetails>>;
 
-function OfferPage({offers}: OfferPageProps): JSX.Element {
-  const {id} = useParams();
-  const offer = offers.find((item) => item.id === id);
-
-  if (!offer) {
-    return <NotFoundPage />;
-  }
-
-  const nearbyOffers = offers.filter((item) => item.city === offer.city && item.id !== offer.id).slice(0, 3);
-
+function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Element {
   return (
     <div className="page">
       <header className="header">
@@ -126,7 +117,7 @@ function OfferPage({offers}: OfferPageProps): JSX.Element {
                 </div>
               </div>
               <section className="offer__reviews reviews">
-                <ReviewList reviews={reviewsByOffer[offer.id] ?? []} />
+                <ReviewList reviews={reviews} />
                 <ReviewForm key={offer.id} />
               </section>
             </div>
@@ -148,6 +139,47 @@ function OfferPage({offers}: OfferPageProps): JSX.Element {
       </main>
     </div>
   );
+}
+
+type OfferState =
+  | {status: 'loading' | 'missing' | 'error'}
+  | {status: 'ready'; data: OfferDetailsData};
+
+function OfferDetailsRoute({id}: {id: string}): JSX.Element {
+  const [state, setState] = useState<OfferState>({status: 'loading'});
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchOfferDetails(id, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setState({status: 'ready', data});
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setState({status: isAxiosError(error) && error.response?.status === 404 ? 'missing' : 'error'});
+        }
+      });
+
+    return () => controller.abort();
+  }, [id]);
+
+  switch (state.status) {
+    case 'ready':
+      return <OfferContent {...state.data} />;
+    case 'missing':
+      return <NotFoundPage />;
+    case 'error':
+      return <main className="container" role="alert">Could not load this offer. <Link to={AppRoute.Main}>Go to main page</Link></main>;
+    case 'loading':
+      return <Spinner />;
+  }
+}
+
+function OfferPage(): JSX.Element {
+  const {id} = useParams();
+  return id ? <OfferDetailsRoute key={id} id={id} /> : <NotFoundPage />;
 }
 
 export default OfferPage;

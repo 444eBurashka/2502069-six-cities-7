@@ -8,6 +8,9 @@ import {sortOffers, SortOrder} from '../../utils/sort-offers';
 import type {Offer} from '../../types/offer';
 import Map from '../../components/map/map';
 import OfferList from '../../components/offer-list/offer-list';
+import Spinner from '../../components/spinner/spinner';
+import {fetchOffers} from '../../store/api-action';
+import type {RootState} from '../../store';
 import {changeCity} from '../../store/action';
 import type {AppDispatch} from '../../store';
 import {selectCity, selectCityOffers} from '../../store/selectors';
@@ -16,10 +19,28 @@ const MAP_ZOOM = 12;
 
 function MainPage(): JSX.Element {
   const city = useSelector(selectCity);
+  const status = useSelector((state: RootState) => state.status);
   const offers = useSelector(selectCityOffers);
   const dispatch = useDispatch<AppDispatch>();
   const [sortOrder, setSortOrder] = useState(SortOrder.Popular);
   const [activeOfferId, setActiveOfferId] = useState<Offer['id'] | null>(null);
+  if (status === 'loading') {
+    return <Spinner />;
+  }
+
+  if (status === 'error') {
+    return (
+      <main className="container">
+        <p role="alert">Could not load offers.</p>
+        <button type="button" onClick={() => {
+          void dispatch(fetchOffers());
+        }}
+        >Try again
+        </button>
+      </main>
+    );
+  }
+
   const sortedOffers = sortOffers(offers, sortOrder);
   return (
     <div className="page page--gray page--main">
