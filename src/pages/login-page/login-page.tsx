@@ -1,6 +1,47 @@
-import {Link} from 'react-router-dom';
-import {Amsterdam, AppRoute} from '../../const';
+import {useState, type FormEvent} from 'react';
+import {useDispatch, useSelector} from 'react-redux';
+import {Link, Navigate} from 'react-router-dom';
+import {Amsterdam, AppRoute, AuthorizationStatus} from '../../const';
+import type {AppDispatch, RootState} from '../../store';
+import {changeCity} from '../../store/action';
+import {login} from '../../store/auth-action';
 function LoginPage(): JSX.Element {
+  const dispatch = useDispatch<AppDispatch>();
+  const status = useSelector((state: RootState) => state.auth.authorizationStatus);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSubmitting || status !== AuthorizationStatus.NoAuth) {
+      return;
+    }
+
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get('email')).trim();
+    const password = String(formData.get('password'));
+    if (!/\p{L}/u.test(password) || !/\d/.test(password)) {
+      setErrorMessage('Password must include at least one letter and one digit.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage('');
+    try {
+      await dispatch(login({email, password}));
+    } catch {
+      setErrorMessage('Could not sign in. Check your details and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (status === AuthorizationStatus.Auth) {
+    return <Navigate to={AppRoute.Main} replace />;
+  }
+
+  const isDisabled = isSubmitting || status === AuthorizationStatus.Unknown;
+
   return (
     <div className="page page--gray page--login">
       <header className="header">
@@ -19,21 +60,25 @@ function LoginPage(): JSX.Element {
         <div className="page__login-container container">
           <section className="login">
             <h1 className="login__title">Sign in</h1>
-            <form className="login__form form" action="#" method="post">
+            <form className="login__form form" onSubmit={(event) => {
+              void handleSubmit(event);
+            }}
+            >
               <div className="login__input-wrapper form__input-wrapper">
-                <label className="visually-hidden">E-mail</label>
-                <input className="login__input form__input" type="email" name="email" placeholder="Email" required />
+                <label className="visually-hidden" htmlFor="login-email">E-mail</label>
+                <input className="login__input form__input" id="login-email" type="email" name="email" autoComplete="email" disabled={isDisabled} placeholder="Email" required />
               </div>
               <div className="login__input-wrapper form__input-wrapper">
-                <label className="visually-hidden">Password</label>
-                <input className="login__input form__input" type="password" name="password" placeholder="Password" required />
+                <label className="visually-hidden" htmlFor="login-password">Password</label>
+                <input className="login__input form__input" id="login-password" type="password" name="password" autoComplete="current-password" disabled={isDisabled} placeholder="Password" required />
               </div>
-              <button className="login__submit form__submit button" type="submit">Sign in</button>
+              {errorMessage && <p role="alert">{errorMessage}</p>}
+              <button className="login__submit form__submit button" type="submit" disabled={isDisabled}>Sign in</button>
             </form>
           </section>
           <section className="locations locations--login locations--current">
             <div className="locations__item">
-              <Link className="locations__item-link" to={AppRoute.Main}>
+              <Link className="locations__item-link" to={AppRoute.Main} onClick={() => dispatch(changeCity(Amsterdam.name))}>
                 <span>{Amsterdam.name}</span>
               </Link>
             </div>
