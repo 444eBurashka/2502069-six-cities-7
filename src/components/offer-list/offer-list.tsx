@@ -1,3 +1,4 @@
+import {memo} from 'react';
 import type {Offer} from '../../types/offer';
 import PlaceCard from '../place-card/place-card';
 
@@ -7,7 +8,7 @@ type OfferListProps = {
   variant?: 'cities' | 'near-places';
 };
 
-function OfferList({offers, onHover, variant = 'cities'}: OfferListProps): JSX.Element {
+const OfferList = memo(({offers, onHover, variant = 'cities'}: OfferListProps): JSX.Element => {
   const isCitiesList = variant === 'cities';
   const className = isCitiesList ? 'cities__places-list places__list tabs__content' : 'near-places__list places__list';
 
@@ -18,6 +19,8 @@ function OfferList({offers, onHover, variant = 'cities'}: OfferListProps): JSX.E
       ))}
     </div>
   );
-}
+});
+
+OfferList.displayName = 'OfferList';
 
 export default OfferList;

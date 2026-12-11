@@ -1,4 +1,4 @@
-import {useEffect, useRef} from 'react';
+import {memo, useEffect, useRef} from 'react';
 import {icon, map, marker, tileLayer} from 'leaflet';
 import type {Marker} from 'leaflet';
 import type {Offer} from '../../types/offer';
@@ -24,9 +24,10 @@ const activeOfferIcon = icon({
   iconAnchor: [13, 39],
 });
 
-function Map({center, zoom, offers, variant = 'cities', activeOfferId}: MapProps): JSX.Element {
+const Map = memo(({center, zoom, offers, variant = 'cities', activeOfferId}: MapProps): JSX.Element => {
   const containerRef = useRef<HTMLElement>(null);
 
+  const activeMarkerRef = useRef<Marker>();
   const markersRef = useRef(new globalThis.Map<Offer['id'], Marker>());
 
   useEffect(() => {
@@ -60,18 +61,26 @@ function Map({center, zoom, offers, variant = 'cities', activeOfferId}: MapProps
     return () => {
       leafletMap.remove();
       markers.clear();
+      activeMarkerRef.current = undefined;
     };
   }, [center, offers, zoom]);
 
   useEffect(() => {
-    markersRef.current.forEach((offerMarker, id) => {
-      const isActive = id === activeOfferId;
-      offerMarker.setIcon(isActive ? activeOfferIcon : offerIcon);
-      offerMarker.setZIndexOffset(isActive ? 1000 : 0);
-    });
+    const previousMarker = activeMarkerRef.current;
+    const activeMarker = activeOfferId === undefined ? undefined : markersRef.current.get(activeOfferId);
+
+    if (previousMarker === activeMarker) {
+      return;
+    }
+
+    previousMarker?.setIcon(offerIcon).setZIndexOffset(0);
+    activeMarker?.setIcon(activeOfferIcon).setZIndexOffset(1000);
+    activeMarkerRef.current = activeMarker;
   }, [activeOfferId, center, offers, zoom]);
 
   return <section className={`${variant}__map map`} aria-label="Map of rental offers" ref={containerRef} />;
-}
+});
+
+Map.displayName = 'Map';
 
 export default Map;

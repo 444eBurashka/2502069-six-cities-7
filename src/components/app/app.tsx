@@ -6,11 +6,15 @@ import LoginPage from '../../pages/login-page/login-page';
 import FavoritesPage from '../../pages/favorites-page/favorites-page';
 import OfferPage from '../../pages/offer-page/offer-page';
 import NotFoundPage from '../../pages/not-found-page/not-found-page';
-import {selectOffers} from '../../store/selectors';
+import {selectFavoriteOffers} from '../../store/selectors';
 import PrivateRoute from '../private-route/private-route';
 
+function FavoritesRoute(): JSX.Element {
+  const offers = useSelector(selectFavoriteOffers);
+  return <FavoritesPage offers={offers} />;
+}
+
 function App(): JSX.Element {
-  const offers = useSelector(selectOffers);
   return (
     <BrowserRouter>
       <Routes>
@@ -26,7 +30,7 @@ function App(): JSX.Element {
           path={AppRoute.Favorites}
           element={
             <PrivateRoute>
-              <FavoritesPage offers={offers.filter((offer) => offer.isFavorite)} />
+              <FavoritesRoute />
             </PrivateRoute>
           }
         />
