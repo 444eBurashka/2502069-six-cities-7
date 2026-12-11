@@ -2,7 +2,6 @@ import {useSelector} from 'react-redux';
 import type {RootState} from '../../store';
 import HeaderNav from '../../components/header-nav/header-nav';
 import {useEffect, useState} from 'react';
-import {isAxiosError} from 'axios';
 import {Link, useParams} from 'react-router-dom';
 import {Amsterdam, AppRoute, AuthorizationStatus} from '../../const';
 import Map from '../../components/map/map';
@@ -10,12 +9,18 @@ import OfferList from '../../components/offer-list/offer-list';
 import ReviewForm from '../../components/review-form/review-form';
 import ReviewList from '../../components/review-list/review-list';
 import Spinner from '../../components/spinner/spinner';
-import {fetchOfferDetails} from '../../services/offer-details';
+import type {NewReview} from '../../types/review';
+import {fetchOfferDetails, postReview} from '../../services/offer-details';
 import NotFoundPage from '../not-found-page/not-found-page';
 
-type OfferDetailsData = Awaited<ReturnType<typeof fetchOfferDetails>>;
+type OfferDetailsData = NonNullable<Awaited<ReturnType<typeof fetchOfferDetails>>>;
 
 function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Element {
+  const [postedReviews, setPostedReviews] = useState<OfferDetailsData['reviews']>([]);
+  const handleReviewSubmit = async (review: NewReview) => {
+    const postedReview = await postReview(offer.id, review);
+    setPostedReviews((previous) => [postedReview, ...previous]);
+  };
   const isAuthorized = useSelector((state: RootState) => state.auth.authorizationStatus === AuthorizationStatus.Auth);
   return (
     <div className="page">
@@ -105,8 +110,8 @@ function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Ele
                 </div>
               </div>
               <section className="offer__reviews reviews">
-                <ReviewList reviews={reviews} />
-                {isAuthorized && <ReviewForm key={offer.id} />}
+                <ReviewList reviews={[...postedReviews, ...reviews]} />
+                {isAuthorized && <ReviewForm onSubmit={handleReviewSubmit} />}
               </section>
             </div>
           </div>
@@ -141,12 +146,12 @@ function OfferDetailsRoute({id}: {id: string}): JSX.Element {
     fetchOfferDetails(id, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) {
-          setState({status: 'ready', data});
+          setState(data ? {status: 'ready', data} : {status: 'missing'});
         }
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (!controller.signal.aborted) {
-          setState({status: isAxiosError(error) && error.response?.status === 404 ? 'missing' : 'error'});
+          setState({status: 'error'});
         }
       });
 
