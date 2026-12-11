@@ -1,5 +1,5 @@
 import HeaderNav from '../../components/header-nav/header-nav';
-import {useState} from 'react';
+import {useCallback, useMemo, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {cities, cityLocations} from '../../const';
 import CityList from '../../components/city-list/city-list';
@@ -10,20 +10,31 @@ import Map from '../../components/map/map';
 import OfferList from '../../components/offer-list/offer-list';
 import Spinner from '../../components/spinner/spinner';
 import {fetchOffers} from '../../store/api-action';
-import type {RootState} from '../../store';
 import {changeCity} from '../../store/action';
 import type {AppDispatch} from '../../store';
-import {selectCity, selectCityOffers} from '../../store/selectors';
+import {selectCity, selectCityOffers, selectOffersStatus} from '../../store/selectors';
 
 const MAP_ZOOM = 12;
 
 function MainPage(): JSX.Element {
   const city = useSelector(selectCity);
-  const status = useSelector((state: RootState) => state.status);
+  const status = useSelector(selectOffersStatus);
   const offers = useSelector(selectCityOffers);
   const dispatch = useDispatch<AppDispatch>();
   const [sortOrder, setSortOrder] = useState(SortOrder.Popular);
   const [activeOfferId, setActiveOfferId] = useState<Offer['id'] | null>(null);
+  const sortedOffers = useMemo(() => sortOffers(offers, sortOrder), [offers, sortOrder]);
+
+  const handleCityChange = useCallback((name: typeof city) => {
+    setActiveOfferId(null);
+    dispatch(changeCity(name));
+  }, [dispatch]);
+
+  const handleSortChange = useCallback((order: SortOrder) => {
+    setActiveOfferId(null);
+    setSortOrder(order);
+  }, []);
+
   if (status === 'loading') {
     return <Spinner />;
   }
@@ -41,7 +52,6 @@ function MainPage(): JSX.Element {
     );
   }
 
-  const sortedOffers = sortOffers(offers, sortOrder);
   return (
     <div className="page page--gray page--main">
       <header className="header">
@@ -60,11 +70,7 @@ function MainPage(): JSX.Element {
       <main className={offers.length ? 'page__main page__main--index' : 'page__main page__main--index page__main--index-empty'}>
         <h1 className="visually-hidden">Cities</h1>
         <div className="tabs">
-          <CityList cities={cities} activeCity={city} onCityChange={(name) => {
-            setActiveOfferId(null);
-            dispatch(changeCity(name));
-          }}
-          />
+          <CityList cities={cities} activeCity={city} onCityChange={handleCityChange} />
         </div>
         <div className="cities">
           {offers.length > 0 ? (
@@ -74,10 +80,7 @@ function MainPage(): JSX.Element {
                 <b className="places__found">{offers.length} places to stay in {city}</b>
                 <SortingOptions
                   value={sortOrder}
-                  onChange={(order) => {
-                    setActiveOfferId(null);
-                    setSortOrder(order);
-                  }}
+                  onChange={handleSortChange}
                 />
                 <OfferList offers={sortedOffers} onHover={setActiveOfferId} />
               </section>

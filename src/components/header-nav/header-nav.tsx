@@ -2,12 +2,13 @@ import {useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {Link} from 'react-router-dom';
 import {AppRoute, AuthorizationStatus} from '../../const';
+import {selectFavoriteCount} from '../../store/selectors';
 import {logout} from '../../store/auth-action';
 import type {AppDispatch, RootState} from '../../store';
 
 function HeaderNav(): JSX.Element | null {
   const {authorizationStatus, user} = useSelector((state: RootState) => state.auth);
-  const favoriteCount = useSelector((state: RootState) => state.offers.filter((offer) => offer.isFavorite).length);
+  const favoriteCount = useSelector(selectFavoriteCount);
   const dispatch = useDispatch<AppDispatch>();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [hasError, setHasError] = useState(false);

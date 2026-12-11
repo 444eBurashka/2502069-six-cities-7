@@ -1,7 +1,7 @@
 import {useSelector} from 'react-redux';
 import type {RootState} from '../../store';
 import HeaderNav from '../../components/header-nav/header-nav';
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {Link, useParams} from 'react-router-dom';
 import {Amsterdam, AppRoute, AuthorizationStatus} from '../../const';
 import Map from '../../components/map/map';
@@ -17,6 +17,7 @@ type OfferDetailsData = NonNullable<Awaited<ReturnType<typeof fetchOfferDetails>
 
 function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Element {
   const [postedReviews, setPostedReviews] = useState<OfferDetailsData['reviews']>([]);
+  const mapOffers = useMemo(() => [offer, ...nearbyOffers], [offer, nearbyOffers]);
   const handleReviewSubmit = async (review: NewReview) => {
     const postedReview = await postReview(offer.id, review);
     setPostedReviews((previous) => [postedReview, ...previous]);
@@ -118,7 +119,7 @@ function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Ele
           <Map
             center={offer.location}
             zoom={Amsterdam.zoom}
-            offers={[offer, ...nearbyOffers]}
+            offers={mapOffers}
             variant="offer"
             activeOfferId={offer.id}
           />

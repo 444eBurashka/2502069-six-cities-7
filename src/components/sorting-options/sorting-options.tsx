@@ -1,4 +1,4 @@
-import {useId, useRef, useState} from 'react';
+import {memo, useId, useRef, useState} from 'react';
 import {SortOrder} from '../../utils/sort-offers';
 import './sorting-options.css';
 
@@ -7,7 +7,7 @@ type SortingOptionsProps = {
   onChange: (value: SortOrder) => void;
 };
 
-function SortingOptions({value, onChange}: SortingOptionsProps): JSX.Element {
+const SortingOptions = memo(({value, onChange}: SortingOptionsProps): JSX.Element => {
   const [isOpen, setIsOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionsId = useId();
@@ -65,6 +65,8 @@ function SortingOptions({value, onChange}: SortingOptionsProps): JSX.Element {
       </ul>
     </div>
   );
-}
+});
+
+SortingOptions.displayName = 'SortingOptions';
 
 export default SortingOptions;
