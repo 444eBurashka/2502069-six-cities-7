@@ -1,7 +1,10 @@
+import {useSelector} from 'react-redux';
+import type {RootState} from '../../store';
+import HeaderNav from '../../components/header-nav/header-nav';
 import {useEffect, useState} from 'react';
 import {isAxiosError} from 'axios';
 import {Link, useParams} from 'react-router-dom';
-import {Amsterdam, AppRoute} from '../../const';
+import {Amsterdam, AppRoute, AuthorizationStatus} from '../../const';
 import Map from '../../components/map/map';
 import OfferList from '../../components/offer-list/offer-list';
 import ReviewForm from '../../components/review-form/review-form';
@@ -13,6 +16,7 @@ import NotFoundPage from '../not-found-page/not-found-page';
 type OfferDetailsData = Awaited<ReturnType<typeof fetchOfferDetails>>;
 
 function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Element {
+  const isAuthorized = useSelector((state: RootState) => state.auth.authorizationStatus === AuthorizationStatus.Auth);
   return (
     <div className="page">
       <header className="header">
@@ -23,23 +27,7 @@ function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Ele
                 <img className="header__logo" src="/img/logo.svg" alt="6 cities logo" width="81" height="41" />
               </Link>
             </div>
-            <nav className="header__nav">
-              <ul className="header__nav-list">
-                <li className="header__nav-item user">
-                  <Link className="header__nav-link header__nav-link--profile" to={AppRoute.Favorites}>
-                    <div className="header__avatar-wrapper user__avatar-wrapper">
-                    </div>
-                    <span className="header__user-name user__name">Oliver.conner@gmail.com</span>
-                    <span className="header__favorite-count">3</span>
-                  </Link>
-                </li>
-                <li className="header__nav-item">
-                  <Link className="header__nav-link" to={AppRoute.Login}>
-                    <span className="header__signout">Sign out</span>
-                  </Link>
-                </li>
-              </ul>
-            </nav>
+            <HeaderNav />
           </div>
         </div>
       </header>
@@ -118,7 +106,7 @@ function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Ele
               </div>
               <section className="offer__reviews reviews">
                 <ReviewList reviews={reviews} />
-                <ReviewForm key={offer.id} />
+                {isAuthorized && <ReviewForm key={offer.id} />}
               </section>
             </div>
           </div>
