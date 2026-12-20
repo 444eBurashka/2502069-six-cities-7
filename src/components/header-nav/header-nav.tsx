@@ -49,7 +49,7 @@ function HeaderNav(): JSX.Element | null {
               void handleSignOut();
             }}
             >
-              <span className="header__signout">Sign out</span>
+              <span className="header__signout">Log Out</span>
             </button>
           </li>
         )}

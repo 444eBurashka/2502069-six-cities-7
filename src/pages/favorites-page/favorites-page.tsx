@@ -1,3 +1,4 @@
+import {useEffect} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import Spinner from '../../components/spinner/spinner';
 import {fetchFavorites} from '../../store/favorite-action';
@@ -17,6 +18,10 @@ function FavoritesPage({offers}: FavoritesPageProps): JSX.Element {
   const status = useSelector((state: RootState) => state.favorites.status);
   const isEmpty = status === 'ready' && offers.length === 0;
   const offersByCity = new Map<string, Offer[]>();
+
+  useEffect(() => {
+    void dispatch(fetchFavorites());
+  }, [dispatch]);
 
   for (const offer of offers) {
     const cityOffers = offersByCity.get(offer.city) ?? [];

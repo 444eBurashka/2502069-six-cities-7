@@ -14,6 +14,12 @@ export const fetchFavorites = createAsyncThunk<Offer[], void, FavoriteThunkConfi
     const {data} = await api.get<ApiOffer[]>('/favorite', {signal});
     return data.map(adaptOffer);
   },
+  {
+    condition: (_, {getState}) => {
+      const {status, pending} = getState().favorites;
+      return status !== 'loading' && Object.keys(pending).length === 0;
+    },
+  },
 );
 
 export const changeFavorite = createAsyncThunk<Offer, FavoriteChange, FavoriteThunkConfig>(

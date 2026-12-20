@@ -4,6 +4,7 @@ import {Provider} from 'react-redux';
 import MockAdapter from 'axios-mock-adapter';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import App from '../components/app/app';
+import {cities} from '../const';
 import {api, store} from '../store';
 import {changeCity, setUser} from '../store/action';
 import {fetchOffers} from '../store/api-action';
@@ -26,7 +27,10 @@ beforeEach(() => {
   store.dispatch(fetchOffers.fulfilled([], 'offers'));
 });
 
-afterEach(() => window.history.replaceState({}, '', '/'));
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.history.replaceState({}, '', '/');
+});
 
 it('renders the main page at the root route', () => {
   renderRoute('/');
@@ -36,6 +40,21 @@ it('renders the main page at the root route', () => {
 it('renders the sign-in form for a guest', () => {
   renderRoute('/login');
   expect(screen.getByRole('heading', {name: 'Sign in'})).toBeInTheDocument();
+  expect(screen.getByRole('link', {name: 'Sign in'})).toHaveAttribute('href', '/login');
+});
+
+it.each(cities)('can suggest %s and keeps the suggestion after a validation error', async (city) => {
+  const visitor = userEvent.setup();
+  const random = vi.spyOn(Math, 'random').mockReturnValue((cities.indexOf(city) + 0.5) / cities.length);
+  renderRoute('/login');
+  expect(screen.getByRole('link', {name: city})).toBeInTheDocument();
+  random.mockReturnValue(city === 'Paris' ? 0.99 : 0);
+  await visitor.type(screen.getByLabelText('E-mail'), user.email);
+  await visitor.type(screen.getByLabelText('Password'), 'abc');
+  await visitor.click(screen.getByRole('button', {name: 'Sign in'}));
+  expect(screen.getByRole('alert')).toBeInTheDocument();
+  await visitor.click(screen.getByRole('link', {name: city}));
+  expect(screen.getByRole('link', {name: city})).toHaveAttribute('aria-current', 'true');
 });
 
 it('redirects an authenticated visitor from sign-in to the main page', () => {
@@ -51,12 +70,13 @@ it('redirects a guest from favorites to sign-in', () => {
   expect(screen.getByRole('heading', {name: 'Sign in'})).toBeInTheDocument();
 });
 
-it('shows favorites for an authenticated visitor', () => {
+it('refreshes saved offers from the server when opening favorites', async () => {
   store.dispatch(setUser(user));
   store.dispatch(fetchFavorites.pending('favorites'));
-  store.dispatch(fetchFavorites.fulfilled([], 'favorites'));
+  store.dispatch(fetchFavorites.fulfilled([offer], 'favorites'));
+  mock.onGet('/favorite').reply(200, []);
   renderRoute('/favorites');
-  expect(screen.getByText('Nothing yet saved.')).toBeInTheDocument();
+  expect(await screen.findByText('Nothing yet saved.')).toBeInTheDocument();
 });
 
 it('loads the offer matching the route parameter', async () => {
@@ -72,6 +92,13 @@ it('shows 404 for an unknown offer', async () => {
   mock.onGet('/offers/missing').reply(404);
   renderRoute('/offer/missing');
   expect(await screen.findByRole('heading', {name: '404 Not Found'})).toBeInTheDocument();
+});
+
+it('keeps the profile and logout controls on a missing page', () => {
+  store.dispatch(setUser(user));
+  renderRoute('/unknown');
+  expect(screen.getByRole('link', {name: /alex@example.com/})).toHaveAttribute('href', '/favorites');
+  expect(screen.getByRole('button', {name: 'Log Out'})).toBeEnabled();
 });
 
 it('shows 404 for an unknown route', () => {
@@ -124,15 +151,14 @@ it('retries failed offers and returns from a missing page', async () => {
   expect(await screen.findByRole('article')).toHaveTextContent(offer.title);
 });
 
-it('sends a guest to login from a bookmark and opens the suggested city', async () => {
+it('sends a guest to login from a bookmark', async () => {
   const visitor = userEvent.setup();
   store.dispatch(fetchOffers.fulfilled([offer], 'offers'));
   renderRoute('/');
   await visitor.click(screen.getByRole('button', {name: 'To bookmarks'}));
   expect(window.location.pathname).toBe('/login');
   expect(mock.history.post).toHaveLength(0);
-  await visitor.click(screen.getByRole('link', {name: 'Amsterdam'}));
-  expect(screen.getByRole('link', {name: 'Amsterdam'})).toHaveAttribute('aria-current', 'true');
+  expect(screen.getByRole('heading', {name: 'Sign in'})).toBeInTheDocument();
 });
 
 it('validates credentials, signs in and signs out through the header', async () => {
@@ -154,7 +180,7 @@ it('validates credentials, signs in and signs out through the header', async () 
   await visitor.click(submit);
   expect(await screen.findByText(user.email)).toBeInTheDocument();
   expect(JSON.parse(String(mock.history.post[0].data))).toEqual({email: user.email, password: 'abc1'});
-  await visitor.click(screen.getByRole('button', {name: 'Sign out'}));
+  await visitor.click(screen.getByRole('button', {name: 'Log Out'}));
   expect(await screen.findByRole('link', {name: 'Sign in'})).toBeInTheDocument();
   expect(mock.history.delete).toHaveLength(1);
 });
@@ -165,12 +191,13 @@ it('adds a bookmark, follows the profile link and removes the last saved card', 
   store.dispatch(fetchFavorites.pending('favorites'));
   store.dispatch(fetchFavorites.fulfilled([], 'favorites'));
   store.dispatch(fetchOffers.fulfilled([offer], 'offers'));
+  mock.onGet('/favorite').reply(200, [apiOffer]);
   mock.onPost('/favorite/room-1/1').reply(200, apiDetails);
   mock.onPost('/favorite/room-1/0').reply(200, {...apiDetails, isFavorite: false});
   renderRoute('/');
   await visitor.click(screen.getByRole('button', {name: 'To bookmarks'}));
   await visitor.click(await screen.findByRole('link', {name: /alex@example.com 1/}));
-  expect(screen.getByRole('article')).toHaveTextContent(offer.title);
+  expect(await screen.findByRole('article')).toHaveTextContent(offer.title);
   expect(screen.getByText('Paris')).toBeInTheDocument();
   await visitor.click(screen.getByRole('button', {name: 'In bookmarks'}));
   expect(await screen.findByText('Nothing yet saved.')).toBeInTheDocument();
@@ -180,11 +207,10 @@ it('adds a bookmark, follows the profile link and removes the last saved card', 
 it('retries loading favorites after a failed request', async () => {
   const visitor = userEvent.setup();
   store.dispatch(setUser(user));
-  store.dispatch(fetchFavorites.pending('favorites'));
-  store.dispatch(fetchFavorites.rejected(null, 'favorites'));
+  mock.onGet('/favorite').replyOnce(503);
   mock.onGet('/favorite').reply(200, [apiOffer]);
   renderRoute('/favorites');
-  await visitor.click(screen.getByRole('button', {name: 'Try again'}));
+  await visitor.click(await screen.findByRole('button', {name: 'Try again'}));
   expect(await screen.findByRole('article')).toHaveTextContent(offer.title);
 });
 

@@ -1,11 +1,14 @@
 import {useState, type FormEvent} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {Link, Navigate} from 'react-router-dom';
-import {Amsterdam, AppRoute, AuthorizationStatus} from '../../const';
+import HeaderNav from '../../components/header-nav/header-nav';
+import {AppRoute, AuthorizationStatus, cities} from '../../const';
 import type {AppDispatch, RootState} from '../../store';
 import {changeCity} from '../../store/action';
 import {login} from '../../store/auth-action';
+
 function LoginPage(): JSX.Element {
+  const [city] = useState(() => cities[Math.floor(Math.random() * cities.length)]);
   const dispatch = useDispatch<AppDispatch>();
   const status = useSelector((state: RootState) => state.auth.authorizationStatus);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,6 +55,7 @@ function LoginPage(): JSX.Element {
                 <img className="header__logo" src="/img/logo.svg" alt="6 cities logo" width="81" height="41" />
               </Link>
             </div>
+            <HeaderNav />
           </div>
         </div>
       </header>
@@ -78,8 +82,8 @@ function LoginPage(): JSX.Element {
           </section>
           <section className="locations locations--login locations--current">
             <div className="locations__item">
-              <Link className="locations__item-link" to={AppRoute.Main} onClick={() => dispatch(changeCity(Amsterdam.name))}>
-                <span>{Amsterdam.name}</span>
+              <Link className="locations__item-link" to={AppRoute.Main} onClick={() => dispatch(changeCity(city))}>
+                <span>{city}</span>
               </Link>
             </div>
           </section>
