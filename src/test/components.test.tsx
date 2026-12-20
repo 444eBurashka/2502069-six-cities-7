@@ -10,7 +10,7 @@ import ReviewForm from '../components/review-form/review-form';
 import ReviewList from '../components/review-list/review-list';
 import SortingOptions from '../components/sorting-options/sorting-options';
 import Spinner from '../components/spinner/spinner';
-import {cities} from '../const';
+import {CITIES} from '../const';
 import {store} from '../store';
 import {setUser} from '../store/action';
 import {fetchFavorites} from '../store/favorite-action';
@@ -18,8 +18,8 @@ import {SortOrder} from '../utils/sort-offers';
 import {offer, review, user} from './fixtures';
 
 it('marks the active city in the full city list', () => {
-  render(<CityList cities={cities} activeCity="Amsterdam" onCityChange={vi.fn()} />);
-  expect(screen.getAllByRole('link')).toHaveLength(cities.length);
+  render(<CityList cities={CITIES} activeCity="Amsterdam" onCityChange={vi.fn()} />);
+  expect(screen.getAllByRole('link')).toHaveLength(CITIES.length);
   expect(screen.getByRole('link', {name: 'Amsterdam'})).toHaveAttribute('aria-current', 'true');
   expect(screen.getByRole('link', {name: 'Paris'})).not.toHaveAttribute('aria-current');
 });
@@ -97,6 +97,24 @@ it('requires a rating and 50 trimmed characters and preserves the review on fail
   expect(input).toHaveValue(` ${'a'.repeat(50)}`);
   expect(rating).toBeChecked();
   expect(submit).toBeEnabled();
+});
+
+it('allows exactly 300 characters and blocks longer reviews without deleting text', async () => {
+  const visitor = userEvent.setup();
+  render(<ReviewForm onSubmit={vi.fn()} />);
+  const input = screen.getByLabelText('Your review');
+  const submit = screen.getByRole('button', {name: 'Submit'});
+  await visitor.click(screen.getByRole('radio', {name: 'perfect'}));
+  await visitor.click(input);
+  await visitor.paste('a'.repeat(300));
+  expect(submit).toBeEnabled();
+  await visitor.keyboard('b');
+  expect(input).toHaveValue(`${'a'.repeat(300)}b`);
+  expect(submit).toBeDisabled();
+  expect(screen.getByRole('alert')).toHaveTextContent('300 characters');
+  await visitor.keyboard('{Backspace}');
+  expect(submit).toBeEnabled();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
 it('shows only ten reviews while keeping the full count', () => {
