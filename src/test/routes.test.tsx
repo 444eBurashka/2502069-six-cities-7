@@ -1,4 +1,5 @@
-import {render, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {render, screen, within} from '@testing-library/react';
 import {Provider} from 'react-redux';
 import MockAdapter from 'axios-mock-adapter';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
@@ -7,9 +8,9 @@ import {api, store} from '../store';
 import {changeCity, setUser} from '../store/action';
 import {fetchOffers} from '../store/api-action';
 import {fetchFavorites} from '../store/favorite-action';
-import {apiDetails, user} from './fixtures';
+import {apiDetails, apiOffer, apiReview, offer, user} from './fixtures';
 
-vi.mock('../services/token', () => ({getToken: () => null}));
+vi.mock('../services/token', () => ({getToken: () => null, saveToken: vi.fn(), dropToken: vi.fn()}));
 
 const mock = new MockAdapter(api);
 
@@ -76,4 +77,137 @@ it('shows 404 for an unknown offer', async () => {
 it('shows 404 for an unknown route', () => {
   renderRoute('/unknown');
   expect(screen.getByRole('heading', {name: '404 Not Found'})).toBeInTheDocument();
+});
+
+it('switches cities and sorts the displayed cards by price', async () => {
+  const visitor = userEvent.setup();
+  const cheaper = {...offer, id: 'room-2', title: 'Studio', price: 60};
+  store.dispatch(fetchOffers.fulfilled([offer, cheaper], 'offers'));
+  renderRoute('/');
+  await visitor.click(screen.getByRole('link', {name: 'Amsterdam'}));
+  expect(screen.getByText(/at the moment in Amsterdam/)).toBeInTheDocument();
+  expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  await visitor.click(screen.getByRole('link', {name: 'Paris'}));
+  expect(screen.getAllByRole('article')[0]).toHaveTextContent(offer.title);
+  await visitor.click(screen.getByRole('button', {name: 'Popular'}));
+  await visitor.click(screen.getByRole('button', {name: 'Price: low to high'}));
+  expect(screen.getAllByRole('article')[0]).toHaveTextContent(cheaper.title);
+  expect(screen.getByRole('button', {name: 'Price: low to high'})).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('highlights a map pin while hovering a card and opens its details', async () => {
+  const visitor = userEvent.setup();
+  store.dispatch(fetchOffers.fulfilled([offer], 'offers'));
+  mock.onGet('/offers/room-1').reply(200, apiDetails);
+  mock.onGet('/offers/room-1/nearby').reply(200, []);
+  mock.onGet('/comments/room-1').reply(200, []);
+  renderRoute('/');
+  const card = screen.getByRole('article');
+  const map = within(screen.getByLabelText('Map of rental offers'));
+  await visitor.hover(card);
+  expect(map.getByAltText(offer.title)).toHaveAttribute('src', '/img/pin-active.svg');
+  await visitor.unhover(card);
+  expect(map.getByAltText(offer.title)).toHaveAttribute('src', '/img/pin.svg');
+  await visitor.click(within(card).getByText(offer.title));
+  expect(await screen.findByRole('heading', {name: offer.title, level: 1})).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/offer/room-1');
+});
+
+it('retries failed offers and returns from a missing page', async () => {
+  const visitor = userEvent.setup();
+  store.dispatch(fetchOffers.rejected(null, 'offers'));
+  mock.onGet('/offers').reply(200, [apiOffer]);
+  renderRoute('/unknown');
+  await visitor.click(screen.getByRole('link', {name: 'Go to main page'}));
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not load offers');
+  await visitor.click(screen.getByRole('button', {name: 'Try again'}));
+  expect(await screen.findByRole('article')).toHaveTextContent(offer.title);
+});
+
+it('sends a guest to login from a bookmark and opens the suggested city', async () => {
+  const visitor = userEvent.setup();
+  store.dispatch(fetchOffers.fulfilled([offer], 'offers'));
+  renderRoute('/');
+  await visitor.click(screen.getByRole('button', {name: 'To bookmarks'}));
+  expect(window.location.pathname).toBe('/login');
+  expect(mock.history.post).toHaveLength(0);
+  await visitor.click(screen.getByRole('link', {name: 'Amsterdam'}));
+  expect(screen.getByRole('link', {name: 'Amsterdam'})).toHaveAttribute('aria-current', 'true');
+});
+
+it('validates credentials, signs in and signs out through the header', async () => {
+  const visitor = userEvent.setup();
+  mock.onPost('/login').reply(200, {...user, token: 'token'});
+  mock.onGet('/favorite').reply(200, []);
+  mock.onGet('/offers').reply(200, []);
+  mock.onDelete('/logout').reply(204);
+  renderRoute('/');
+  await visitor.click(screen.getByRole('link', {name: 'Sign in'}));
+  await visitor.type(screen.getByLabelText('E-mail'), user.email);
+  const password = screen.getByLabelText('Password');
+  await visitor.type(password, 'abc');
+  const submit = screen.getByRole('button', {name: 'Sign in'});
+  await visitor.click(submit);
+  expect(screen.getByRole('alert')).toHaveTextContent('one letter and one digit');
+  expect(mock.history.post).toHaveLength(0);
+  await visitor.type(password, '1');
+  await visitor.click(submit);
+  expect(await screen.findByText(user.email)).toBeInTheDocument();
+  expect(JSON.parse(String(mock.history.post[0].data))).toEqual({email: user.email, password: 'abc1'});
+  await visitor.click(screen.getByRole('button', {name: 'Sign out'}));
+  expect(await screen.findByRole('link', {name: 'Sign in'})).toBeInTheDocument();
+  expect(mock.history.delete).toHaveLength(1);
+});
+
+it('adds a bookmark, follows the profile link and removes the last saved card', async () => {
+  const visitor = userEvent.setup();
+  store.dispatch(setUser(user));
+  store.dispatch(fetchFavorites.pending('favorites'));
+  store.dispatch(fetchFavorites.fulfilled([], 'favorites'));
+  store.dispatch(fetchOffers.fulfilled([offer], 'offers'));
+  mock.onPost('/favorite/room-1/1').reply(200, apiDetails);
+  mock.onPost('/favorite/room-1/0').reply(200, {...apiDetails, isFavorite: false});
+  renderRoute('/');
+  await visitor.click(screen.getByRole('button', {name: 'To bookmarks'}));
+  await visitor.click(await screen.findByRole('link', {name: /alex@example.com 1/}));
+  expect(screen.getByRole('article')).toHaveTextContent(offer.title);
+  expect(screen.getByText('Paris')).toBeInTheDocument();
+  await visitor.click(screen.getByRole('button', {name: 'In bookmarks'}));
+  expect(await screen.findByText('Nothing yet saved.')).toBeInTheDocument();
+  expect(screen.getByRole('link', {name: /alex@example.com 0/})).toBeInTheDocument();
+});
+
+it('retries loading favorites after a failed request', async () => {
+  const visitor = userEvent.setup();
+  store.dispatch(setUser(user));
+  store.dispatch(fetchFavorites.pending('favorites'));
+  store.dispatch(fetchFavorites.rejected(null, 'favorites'));
+  mock.onGet('/favorite').reply(200, [apiOffer]);
+  renderRoute('/favorites');
+  await visitor.click(screen.getByRole('button', {name: 'Try again'}));
+  expect(await screen.findByRole('article')).toHaveTextContent(offer.title);
+});
+
+it('publishes a review and clears the form on the offer page', async () => {
+  const visitor = userEvent.setup();
+  const comment = 'A comfortable room with a beautiful view near the station.';
+  store.dispatch(setUser(user));
+  mock.onGet('/offers/room-1').reply(200, apiDetails);
+  mock.onGet('/offers/room-1/nearby').reply(200, [{...apiOffer, id: 'room-2', title: 'Nearby room'}]);
+  mock.onGet('/comments/room-1').reply(200, []);
+  mock.onPost('/comments/room-1').reply(201, {...apiReview, comment});
+  renderRoute('/offer/room-1');
+  const input = await screen.findByLabelText('Your review');
+  expect(screen.getByRole('article')).toHaveTextContent('Nearby room');
+  await visitor.click(input);
+  await visitor.paste(comment);
+  const submit = screen.getByRole('button', {name: 'Submit'});
+  expect(submit).toBeDisabled();
+  const rating = screen.getByRole('radio', {name: 'good'});
+  await visitor.click(rating);
+  await visitor.click(submit);
+  expect(await screen.findByText(comment, {selector: 'p'})).toBeInTheDocument();
+  expect(JSON.parse(String(mock.history.post[0].data))).toEqual({comment, rating: 4});
+  expect(input).toHaveValue('');
+  expect(rating).not.toBeChecked();
 });

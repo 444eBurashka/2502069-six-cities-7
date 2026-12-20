@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import {render, screen, within} from '@testing-library/react';
 import {Provider} from 'react-redux';
 import {MemoryRouter} from 'react-router-dom';
@@ -62,4 +63,52 @@ it('renders an empty review form with submission disabled', () => {
   expect(screen.getByLabelText('Your review')).toHaveValue('');
   expect(screen.getAllByRole('radio')).toHaveLength(5);
   expect(screen.getByRole('button', {name: 'Submit'})).toBeDisabled();
+});
+
+it('closes the sorting menu on Escape and returns focus without sorting', async () => {
+  const visitor = userEvent.setup();
+  const onChange = vi.fn();
+  render(<SortingOptions value={SortOrder.Popular} onChange={onChange} />);
+  const toggle = screen.getByRole('button', {name: 'Popular'});
+  await visitor.click(toggle);
+  await visitor.tab();
+  expect(screen.getByRole('button', {pressed: true})).toHaveFocus();
+  await visitor.keyboard('{Escape}');
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(toggle).toHaveFocus();
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it('requires a rating and 50 trimmed characters and preserves the review on failure', async () => {
+  const visitor = userEvent.setup();
+  const onSubmit = vi.fn().mockRejectedValueOnce(new Error('Offline'));
+  render(<ReviewForm onSubmit={onSubmit} />);
+  const input = screen.getByLabelText('Your review');
+  const rating = screen.getByRole('radio', {name: 'good'});
+  const submit = screen.getByRole('button', {name: 'Submit'});
+  await visitor.click(input);
+  await visitor.paste(` ${'a'.repeat(49)}`);
+  await visitor.click(rating);
+  expect(submit).toBeDisabled();
+  await visitor.type(input, 'a');
+  await visitor.click(submit);
+  expect(onSubmit).toHaveBeenCalledWith({comment: 'a'.repeat(50), rating: 4});
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not send');
+  expect(input).toHaveValue(` ${'a'.repeat(50)}`);
+  expect(rating).toBeChecked();
+  expect(submit).toBeEnabled();
+});
+
+it('shows only ten reviews while keeping the full count', () => {
+  const reviews = Array.from({length: 11}, (_, index) => ({
+    ...review, id: String(index), comment: `Review ${index}`, date: new Date(2025, 2, index + 1).toISOString(),
+  }));
+  render(<ReviewList reviews={reviews} />);
+  expect(screen.getByRole('heading', {name: /Reviews.*11/})).toBeInTheDocument();
+  const items = screen.getAllByRole('listitem');
+  expect(items).toHaveLength(10);
+  expect(items[0]).toHaveTextContent('Review 10');
+  expect(items[0]).toHaveTextContent(review.author.name);
+  expect(items[0]).toHaveTextContent('Rating: 4 out of 5');
+  expect(screen.queryByText('Review 0')).not.toBeInTheDocument();
 });
