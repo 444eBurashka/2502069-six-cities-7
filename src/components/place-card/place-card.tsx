@@ -3,6 +3,7 @@ import BookmarkButton from '../bookmark-button/bookmark-button';
 import {generatePath, Link} from 'react-router-dom';
 import {AppRoute} from '../../const';
 import type {Listing} from '../../types/offer';
+import './place-card.css';
 
 type CardVariant = 'cities' | 'favorites' | 'near-places';
 

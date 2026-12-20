@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event';
-import {render, screen, within} from '@testing-library/react';
+import {act, render, screen, within} from '@testing-library/react';
 import {Provider} from 'react-redux';
 import {MemoryRouter} from 'react-router-dom';
 import {expect, it, vi} from 'vitest';
@@ -129,4 +129,32 @@ it('shows only ten reviews while keeping the full count', () => {
   expect(items[0]).toHaveTextContent(review.author.name);
   expect(items[0]).toHaveTextContent('Rating: 4 out of 5');
   expect(screen.queryByText('Review 0')).not.toBeInTheDocument();
+});
+
+it('blocks all review controls until the server responds', async () => {
+  const visitor = userEvent.setup();
+  let finishRequest: () => void;
+  const request = new Promise<void>((resolve) => {
+    finishRequest = resolve;
+  });
+  render(<ReviewForm onSubmit={() => request} />);
+  const input = screen.getByLabelText('Your review');
+  const ratings = screen.getAllByRole('radio');
+  const submit = screen.getByRole('button', {name: 'Submit'});
+  await visitor.click(screen.getByRole('radio', {name: 'perfect'}));
+  await visitor.click(input);
+  await visitor.paste('a'.repeat(50));
+  await visitor.click(submit);
+  expect(submit).toBeDisabled();
+  expect(input).toBeDisabled();
+  ratings.forEach((rating) => expect(rating).toBeDisabled());
+
+  await act(async () => {
+    finishRequest();
+    await request;
+  });
+  expect(input).toBeEnabled();
+  expect(input).toHaveValue('');
+  ratings.forEach((rating) => expect(rating).toBeEnabled());
+  expect(submit).toBeDisabled();
 });
