@@ -1,22 +1,63 @@
+import {waitFor} from '@testing-library/react';
 import MockAdapter from 'axios-mock-adapter';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {fetchOfferDetails, postReview} from '../services/offer-details';
+import {dropToken, saveToken} from '../services/token';
+import {checkAuth, login, logout} from '../store/auth-action';
 import {api, store} from '../store';
 import {setUser} from '../store/action';
 import {fetchOffers} from '../store/api-action';
 import {changeFavorite, fetchFavorites} from '../store/favorite-action';
 import {apiDetails, apiOffer, apiReview, offer, review, user} from './fixtures';
 
-vi.mock('../services/token', () => ({getToken: () => 'test-token'}));
+vi.mock('../services/token', () => ({getToken: () => 'test-token', dropToken: vi.fn(), saveToken: vi.fn()}));
 
 const mock = new MockAdapter(api);
 
 beforeEach(() => {
+  vi.clearAllMocks();
   mock.reset();
   store.dispatch(setUser(null));
 });
 
 afterEach(() => mock.resetHistory());
+
+describe('session requests', () => {
+  it('restores a session with the saved token and requests favorites', async () => {
+    mock.onGet('/login').reply(200, user);
+    mock.onGet('/favorite').reply(200, [apiOffer]);
+    await store.dispatch(checkAuth());
+    expect(mock.history.get[0].headers?.['X-Token']).toBe('test-token');
+    expect(store.getState().auth.user).toEqual(user);
+    await waitFor(() => expect(store.getState().favorites.items).toEqual([offer]));
+    expect(mock.history.get.map(({url}) => url)).toEqual(['/login', '/favorite']);
+  });
+
+  it('discards an expired token but keeps it after a network error', async () => {
+    mock.onGet('/login').networkErrorOnce();
+    mock.onGet('/login').reply(401);
+    await store.dispatch(checkAuth());
+    expect(dropToken).not.toHaveBeenCalled();
+    await store.dispatch(checkAuth());
+    expect(dropToken).toHaveBeenCalledTimes(1);
+    expect(store.getState().auth.user).toBeNull();
+  });
+
+  it('saves the login token and clears the session on logout', async () => {
+    mock.onPost('/login').reply(200, {...user, token: 'new-token'});
+    mock.onGet('/favorite').reply(200, []);
+    mock.onGet('/offers').reply(200, []);
+    mock.onDelete('/logout').reply(204);
+    await store.dispatch(login({email: user.email, password: 'abc1'}));
+    expect(saveToken).toHaveBeenCalledWith('new-token');
+    expect(store.getState().auth.user).toEqual(user);
+    await waitFor(() => expect(store.getState().favorites.status).toBe('ready'));
+    await store.dispatch(logout());
+    await waitFor(() => expect(store.getState().offers.status).toBe('ready'));
+    expect(dropToken).toHaveBeenCalledTimes(1);
+    expect(store.getState().auth.user).toBeNull();
+  });
+});
 
 describe('offer requests', () => {
   it('loads and adapts listings, and records a rejected request', async () => {
@@ -53,6 +94,21 @@ describe('offer requests', () => {
 });
 
 describe('favorite requests', () => {
+  it('avoids duplicate loads and protects pending bookmark changes from a refresh', async () => {
+    store.dispatch(setUser(user));
+    mock.onGet('/favorite').reply(200, []);
+    mock.onPost('/favorite/room-1/1').reply(201, apiDetails);
+    const loading = store.dispatch(fetchFavorites()).unwrap();
+    await expect(store.dispatch(fetchFavorites()).unwrap()).rejects.toMatchObject({name: 'ConditionError'});
+    await loading;
+    const change = {id: offer.id, previewImage: offer.previewImage, isFavorite: true};
+    const saving = store.dispatch(changeFavorite(change)).unwrap();
+    await expect(store.dispatch(fetchFavorites()).unwrap()).rejects.toMatchObject({name: 'ConditionError'});
+    await saving;
+    expect(mock.history.get).toHaveLength(1);
+    expect(store.getState().favorites.items).toMatchObject([offer]);
+  });
+
   it('fetches the list and uses the add and remove endpoints', async () => {
     store.dispatch(setUser(user));
     mock.onGet('/favorite').reply(200, []);
